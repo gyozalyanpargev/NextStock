@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NextStock · Когда закончится и сколько заказать</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <script src="/static/theme.js"></script>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+  <script src="/static/purchasing.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <img src="/static/favicon.svg" alt="" width="30" height="30">
+    <div>
+      <h1>NextStock</h1>
+      <p class="muted">Когда закончится и сколько заказать</p>
+    </div>
+    <nav class="tabs" aria-label="Разделы">
+      <a href="#plan" id="tab-plan">План</a>
+      <a href="#purchase" id="tab-purchase">Закупка <span class="badge" id="tab-count" hidden></span></a>
+    </nav>
+    <p class="as-of" id="as-of"></p>
+    <details class="menu" id="data-menu">
+      <summary class="btn">Данные ▾</summary>
+      <div class="menu-list">
+        <button type="button" id="btn-import">Загрузить Excel</button>
+        <button type="button" id="btn-checkstock">Взять из CheckStock</button>
+        <button type="button" id="btn-reset">Вернуть примерные данные</button>
+      </div>
+    </details>
+    <button type="button" class="btn" id="btn-theme">Тема</button>
+  </header>
+
+  <div class="hint" id="hint" role="status" hidden>
+    <p id="hint-text"></p>
+    <button type="button" class="btn btn-small" id="hint-close">Понятно</button>
+  </div>
+
+  <main id="view-plan">
+    <section class="tiles" id="tiles" aria-label="Сводка. Плитка включает фильтр списка"></section>
+
+    <div class="workspace">
+      <section class="card list-card" aria-label="Товары">
+        <div class="list-tools">
+          <input id="search" type="search" placeholder="Товар или артикул" aria-label="Поиск" autocomplete="off">
+          <select id="category" aria-label="Категория"><option value="">Все категории</option></select>
+        </div>
+        <ul class="list" id="list"></ul>
+        <p class="empty" id="empty" hidden>Ничего не найдено.</p>
+      </section>
+
+      <section class="card detail" id="detail" aria-live="polite" hidden>
+        <div class="detail-head">
+          <div>
+            <h2 id="d-name"></h2>
+            <p class="muted" id="d-meta"></p>
+          </div>
+          <dl class="facts" id="d-facts"></dl>
+        </div>
+
+        <div class="advice" id="d-advice">
+          <p id="d-advice-text"></p>
+          <form id="order-form" class="order-form">
+            <label>Штук <input id="order-qty" type="number" inputmode="numeric" min="1" step="1" required></label>
+            <button class="btn btn-primary" id="btn-order">В заказ</button>
+          </form>
+        </div>
+        <ul class="coming" id="d-coming"></ul>
+
+        <div class="chart-head">
+          <h3>Спрос, штук в неделю</h3>
+          <ul class="legend" id="legend"></ul>
+        </div>
+        <div class="chart" id="chart"></div>
+
+        <div class="grid-tools">
+          <span class="muted">Весь прогноз:</span>
+          <button type="button" class="btn btn-small" data-scale="0.9">−10 %</button>
+          <button type="button" class="btn btn-small" data-scale="1.1">+10 %</button>
+          <button type="button" class="btn btn-small" id="btn-auto">Вернуть расчёт</button>
+          <form id="terms" class="terms">
+            <label title="На сколько дней должен хватать один заказ">Заказывать на <input id="t-cover" type="number" min="7" max="180" required> дн.</label>
+            <label title="Сколько дней продаж держать про запас">Страховой запас <input id="t-safety" type="number" min="0" max="60" required> дн.</label>
+          </form>
+        </div>
+        <div class="weeks" id="weeks" tabindex="0" aria-label="Прогноз по неделям"></div>
+      </section>
+    </div>
+  </main>
+
+  <main id="view-purchase" class="purchase" hidden>
+    <section class="card goods-card" aria-label="Что заказать">
+      <div class="goods-tools">
+        <h2>Что заказать</h2>
+        <label><input type="checkbox" id="p-ahead"> и на две недели вперёд</label>
+        <label class="budget">Бюджет, ₽ <input id="p-budget" type="text" inputmode="numeric" placeholder="без ограничения" autocomplete="off"></label>
+      </div>
+      <div class="goods-scroll" id="p-goods"></div>
+      <div class="goods-foot">
+        <p id="p-total"></p>
+        <button type="button" class="btn btn-primary" id="p-make">Собрать заказы</button>
+      </div>
+    </section>
+
+    <section class="card orders-card" aria-label="Заказы поставщикам">
+      <div class="segments" role="group" aria-label="Что показать">
+        <button type="button" id="p-tab-orders" aria-pressed="true">Заказы</button>
+        <button type="button" id="p-tab-suppliers" aria-pressed="false">Поставщики</button>
+      </div>
+      <div class="orders-scroll" id="p-side"></div>
+    </section>
+  </main>
+
+  <dialog id="import" aria-labelledby="import-title">
+    <form method="dialog" class="dialog-head">
+      <h2 id="import-title">Загрузить свои данные из Excel</h2>
+      <button class="btn btn-small" aria-label="Закрыть">✕</button>
+    </form>
+    <p data-from="checkstock">Журнал CheckStock читается прямо из его базы на этом компьютере. В самом CheckStock ничего не меняется.</p>
+    <p data-from="excel">Нужны листы «Товары», «Продажи» и «Остатки». Возьмите
+      <a href="/api/import/template" download>пустой шаблон</a> или
+      <a href="/api/import/example" download>готовый пример на 36 товаров</a>.</p>
+    <label class="drop" id="drop" data-from="excel">
+      <input id="file" type="file" accept=".xlsx,.xlsm">
+      <b id="drop-title">Выберите файл или перетащите его сюда</b>
+      <span class="muted">Сначала программа его проверит и ничего не запишет</span>
+    </label>
+    <div id="report" aria-live="polite"></div>
+    <div class="choices">
+      <label id="opt-fbo-row"><input type="checkbox" id="opt-fbo" checked>
+        <span>Поставки FBO считать расходом <small class="muted">товар уехал на склад площадки, на вашем складе его больше нет</small></span></label>
+      <label id="opt-replace-row"><input type="checkbox" id="opt-replace">
+        <span>Удалить всё загруженное раньше <small class="muted">вместе с правками прогноза и заказами</small></span></label>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="btn" id="btn-example" hidden>Показать на примере</button>
+      <button type="button" class="btn btn-primary" id="btn-apply" hidden>Загрузить</button>
+    </div>
+  </dialog>
+
+  <div class="tip" id="tip" hidden></div>
+  <div class="toasts" id="toasts" role="status"></div>
+</body>
+</html>

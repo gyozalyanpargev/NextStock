@@ -1,0 +1,35 @@
+# Дополнительный вариант запуска: docker compose up --build. Основной (без Docker) описан в README.md.
+name: nextstock
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nextstock
+      POSTGRES_PASSWORD: nextstock
+      POSTGRES_DB: nextstock
+    ports:
+      # Только с этого компьютера. 5434, чтобы не мешать уже установленному PostgreSQL.
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nextstock -d nextstock"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://nextstock:nextstock@db:5432/nextstock
+    ports:
+      - "127.0.0.1:8086:8086"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
